@@ -106,3 +106,82 @@ def test_bedrock_invoke_distinguishes_adapter_and_wrapper_failures() -> None:
 # ----------------------------------------------------------------------
 # connection reuse
 # ----------------------------------------------------------------------
+
+
+def _openai_client() -> Any:
+    return SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(usage=None)))
+    )
+
+
+def _gemini_client() -> Any:
+    return SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs: SimpleNamespace()))
+
+
+def _mistral_client() -> Any:
+    return SimpleNamespace(chat=SimpleNamespace(complete=lambda **kwargs: {}))
+
+
+@pytest.mark.parametrize(
+    ("wrapper_module", "wrap_name", "adapter_name", "make_client", "call", "label"),
+    [
+        (
+            "openai",
+            "wrap_openai_client",
+            "extract_openai_native",
+            _openai_client,
+            lambda c: c.chat.completions.create(model="gpt-x", messages=[]),
+            "adapter.openai",
+        ),
+        (
+            "gemini",
+            "wrap_gemini_client",
+            "extract_gemini_native",
+            _gemini_client,
+            lambda c: c.models.generate_content(model="gemini-x", contents="hi"),
+            "adapter.gemini",
+        ),
+        (
+            "mistral",
+            "wrap_mistral_client",
+            "extract_mistral_native",
+            _mistral_client,
+            lambda c: c.chat.complete(model="mistral-x", messages=[]),
+            "adapter.mistral",
+        ),
+    ],
+)
+def test_adapter_failure_label_per_provider(
+    monkeypatch: pytest.MonkeyPatch,
+    wrapper_module: str,
+    wrap_name: str,
+    adapter_name: str,
+    make_client: Any,
+    call: Any,
+    label: str,
+) -> None:
+    """Each provider reports adapter failures under its own `adapter.<provider>` label."""
+    import importlib
+
+    module = importlib.import_module(f"lago_agent_sdk.wrappers.{wrapper_module}")
+
+    def boom(*args: Any, **kwargs: Any) -> CanonicalUsage:
+        raise ValueError("unknown usage shape")
+
+    monkeypatch.setattr(module, adapter_name, boom)
+
+    seen: list[tuple[str, str]] = []
+    sdk = LagoSDK(
+        "k", config=LagoConfig(on_error=lambda exc, where: seen.append((type(exc).__name__, where)))
+    )
+    deliveries: list[Any] = []
+    sdk._queue._sender = deliveries.extend
+    client = make_client()
+    try:
+        getattr(module, wrap_name)(sdk, client)
+        call(client)
+    finally:
+        sdk.shutdown(timeout=1.0)
+
+    assert seen == [("ValueError", label)]
+    assert deliveries == []
