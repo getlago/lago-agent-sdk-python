@@ -77,8 +77,7 @@ def wrap_boto3_bedrock_client(
                 markup=lago_opts.get("markup"),
             )
         except Exception as exc:  # noqa: BLE001 — never break the call
-            logger.warning("lago: converse instrumentation failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "adapter.bedrock_converse")
         return response
 
     # ------------------------------------------------------------------
@@ -115,8 +114,7 @@ def wrap_boto3_bedrock_client(
                             markup=lago_opts.get("markup"),
                         )
                     except Exception as exc:  # noqa: BLE001
-                        logger.warning("lago: converse_stream instrumentation failed: %s", exc)
-                        sdk._report_error(exc, "emit")
+                        sdk._report_error(exc, "adapter.bedrock_converse")
 
         response["stream"] = _wrap_stream()
         return response
@@ -145,11 +143,9 @@ def wrap_boto3_bedrock_client(
                         markup=lago_opts.get("markup"),
                     )
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("lago: invoke_model parse/emit failed: %s", exc)
-                    sdk._report_error(exc, "emit")
+                    sdk._report_error(exc, "adapter.bedrock_invoke")
         except Exception as exc:  # noqa: BLE001 — never break the call
-            logger.warning("lago: invoke_model instrumentation failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "wrapper.bedrock_invoke")
 
         return response
 
@@ -217,8 +213,7 @@ def wrap_boto3_bedrock_client(
                         markup=lago_opts.get("markup"),
                     )
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("lago: invoke_model_with_response_stream instrumentation failed: %s", exc)
-                    sdk._report_error(exc, "emit")
+                    sdk._report_error(exc, "adapter.bedrock_invoke")
 
         response["body"] = _wrap_invoke_stream()
         return response

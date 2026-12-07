@@ -50,7 +50,7 @@ def wrap_mistral_client(
 
     chat = getattr(client, "chat", None)
     if chat is None:
-        logger.warning("lago: mistral client has no .chat — skipping wrap")
+        sdk._report_error(AttributeError("mistral client has no .chat"), "wrapper.mistral")
         return client
 
     original_complete = getattr(chat, "complete", None)
@@ -79,8 +79,7 @@ def wrap_mistral_client(
             opts = _resolve_opts(lago_opts)
             sdk.emit(usage, **opts)
         except Exception as exc:  # noqa: BLE001 — never break the call
-            logger.warning("lago: mistral.chat.complete instrumentation failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "adapter.mistral")
         return response
 
     # ------------------------------------------------------------------
@@ -108,8 +107,7 @@ def wrap_mistral_client(
                         opts = _resolve_opts(lago_opts)
                         sdk.emit(usage, **opts)
                     except Exception as exc:  # noqa: BLE001
-                        logger.warning("lago: mistral.chat.stream instrumentation failed: %s", exc)
-                        sdk._report_error(exc, "emit")
+                        sdk._report_error(exc, "adapter.mistral")
 
         return _wrap_iter()
 
@@ -126,8 +124,7 @@ def wrap_mistral_client(
             opts = _resolve_opts(lago_opts)
             sdk.emit(usage, **opts)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("lago: mistral.chat.complete_async instrumentation failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "adapter.mistral")
         return response
 
     # mistralai v2 `chat.stream_async` is `async def`, so customers naturally
@@ -156,8 +153,7 @@ def wrap_mistral_client(
                         opts = _resolve_opts(lago_opts)
                         sdk.emit(usage, **opts)
                     except Exception as exc:  # noqa: BLE001
-                        logger.warning("lago: mistral.chat.stream_async instrumentation failed: %s", exc)
-                        sdk._report_error(exc, "emit")
+                        sdk._report_error(exc, "adapter.mistral")
 
         return _agen()
 

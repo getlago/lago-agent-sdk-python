@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **Error callback labels match the JavaScript SDK.** Provider adapter and interception failures use `adapter.<provider>` and `wrapper.<provider>`. Failures in the final event drain use `shutdown_drain`. Include these labels in alerts that previously matched only `emit` or `send_batch`.
+
 ### Added
 
 - **Workers AI client: `sdk.workers_ai(account_id, api_token, gateway_id=..., gateway_auth=...)`.** The one provider with no client to wrap: the official `cloudflare` package percent-encodes the slash in every model name and "No route for that URI" is the answer for all of them, and partner models such as `typesafe/jev` reject the `messages` array the gateway's `/compat` endpoint requires. The SDK now ships a one-method client, `run(model, input, extra_lago=...)`, that reaches every Workers AI model and bills the response's own `usage`. Verified live on 2026-09-21: `typesafe/jev` answered through Cloudflare under BYOK and its 446 input / 73 output tokens landed in Lago.
