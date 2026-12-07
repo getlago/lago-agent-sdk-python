@@ -271,8 +271,7 @@ def wrap_openai_client(
             usage = extract_openai_native(payload, model_id=model_id, provider_hint=provider_hint)
             sdk.emit(usage, **opts)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("lago: openai emit failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "adapter.openai")
 
     def _extract_stream_usage(payload: Any) -> dict[str, Any] | None:
         """Pull usage out of a stream event, handling both API shapes.

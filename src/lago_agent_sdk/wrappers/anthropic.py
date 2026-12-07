@@ -130,7 +130,7 @@ def wrap_anthropic_client(
 
     messages = getattr(client, "messages", None)
     if messages is None:
-        logger.warning("lago: anthropic client has no .messages — skipping wrap")
+        sdk._report_error(AttributeError("anthropic client has no .messages"), "wrapper.anthropic")
         return client
 
     original_create = getattr(messages, "create", None)
@@ -158,8 +158,7 @@ def wrap_anthropic_client(
             usage = extract_anthropic_native(payload, model_id=model_id, provider_hint=provider_hint)
             sdk.emit(usage, **opts)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("lago: anthropic emit failed: %s", exc)
-            sdk._report_error(exc, "emit")
+            sdk._report_error(exc, "adapter.anthropic")
 
     # ------------------------------------------------------------------
     # Sync messages.create — auto-detects streaming via response shape
@@ -314,6 +313,7 @@ class _LagoStreamManager:
 
     def _emit_final(self) -> None:
         """Sync path — `get_final_message()` returns the final message directly."""
+        where = "wrapper.anthropic"
         try:
             if not self._stream or not hasattr(self._stream, "get_final_message"):
                 return
@@ -321,13 +321,13 @@ class _LagoStreamManager:
             if final is not None:
                 from ..adapters import extract_anthropic_native
 
+                where = "adapter.anthropic"
                 usage = extract_anthropic_native(
                     final, model_id=self._model_id, provider_hint=self._provider_hint
                 )
                 self._sdk.emit(usage, **self._opts)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("lago: anthropic stream-manager emit failed: %s", exc)
-            self._sdk._report_error(exc, "emit")
+            self._sdk._report_error(exc, where)
 
     async def _emit_final_async(self) -> None:
         """Async path — `AsyncMessageStream.get_final_message()` is a coroutine.
@@ -336,6 +336,7 @@ class _LagoStreamManager:
         the adapter sees as `{}` → zero usage emitted, plus a RuntimeWarning.
         Must await.
         """
+        where = "wrapper.anthropic"
         try:
             if not self._stream or not hasattr(self._stream, "get_final_message"):
                 return
@@ -343,10 +344,10 @@ class _LagoStreamManager:
             if final is not None:
                 from ..adapters import extract_anthropic_native
 
+                where = "adapter.anthropic"
                 usage = extract_anthropic_native(
                     final, model_id=self._model_id, provider_hint=self._provider_hint
                 )
                 self._sdk.emit(usage, **self._opts)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("lago: anthropic async stream-manager emit failed: %s", exc)
-            self._sdk._report_error(exc, "emit")
+            self._sdk._report_error(exc, where)

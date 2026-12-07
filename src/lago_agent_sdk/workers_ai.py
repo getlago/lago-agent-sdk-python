@@ -37,14 +37,11 @@ and reports the miss through `on_error`, and every call after it bills dollars (
 from __future__ import annotations
 
 import json
-import logging
 from typing import Any
 
 import requests
 
 from .adapters.workers_ai_native import extract_workers_ai_native
-
-logger = logging.getLogger("lago_agent_sdk.workers_ai")
 
 _DIRECT_BASE = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run"
 _GATEWAY_BASE = "https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/workers-ai"
@@ -181,6 +178,5 @@ class WorkersAI:
                 markup=lago_opts.get("markup"),
             )
         except Exception as exc:  # noqa: BLE001 — instrumentation never breaks the customer's call
-            logger.warning("lago: workers_ai.run instrumentation failed: %s", exc)
-            self._sdk._report_error(exc, "emit")
+            self._sdk._report_error(exc, "adapter.workers_ai")
         return payload

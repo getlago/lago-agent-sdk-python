@@ -286,7 +286,8 @@ class EventQueue:
         and must be reported as such rather than put back on a buffer nobody will
         read again.
         """
-        self._report_error(batch_exc)
+        where = "send_batch" if requeue_transient else "shutdown_drain"
+        self._report_error(batch_exc, where)
         # Collected and re-queued ONCE at the end, not per event. `_replay_failed`
         # prepends, so calling it inside the loop reversed the survivors' relative
         # order: a 413 batch of a,b,c,d,e whose b,c,d fail transiently while isolated
@@ -309,7 +310,7 @@ class EventQueue:
                     logger.warning("lago send failed for isolated event, will retry: %s", exc)
                     retry.append(event)
                 else:
-                    self._report_error(exc)
+                    self._report_error(exc, where)
                     logger.warning(
                         "lago: event LOST on shutdown — no retry left: transaction_id=%s: %s",
                         event.get("transaction_id"),
@@ -439,7 +440,7 @@ class EventQueue:
                     # it as lost instead.
                     self._send_individually(batch, exc, requeue_transient=False)
                 else:
-                    self._report_error(exc)
+                    self._report_error(exc, "shutdown_drain")
                     logger.warning(
                         "lago: %d event(s) LOST on shutdown — final drain failed with no more "
                         "retries possible: %s",
@@ -450,4 +451,6 @@ class EventQueue:
         with self._lock:
             stranded = len(self._buffer)
         if stranded:
-            logger.warning("lago: %d event(s) LOST on shutdown — drain time budget exhausted", stranded)
+            error = RuntimeError(f"{stranded} event(s) lost on shutdown: drain time budget exhausted")
+            self._report_error(error, "shutdown_drain")
+            logger.warning("lago: %s", error)

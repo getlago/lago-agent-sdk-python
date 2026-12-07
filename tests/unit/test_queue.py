@@ -468,7 +468,7 @@ def test_shutdown_drains_more_than_one_batch():
     assert len(sent) == 15
 
 
-def test_shutdown_reports_transient_failure_instead_of_silently_swallowing():
+def test_shutdown_reports_transient_failure_with_shutdown_label(monkeypatch):
     """A persistently-failing sender at shutdown time must surface via
     on_error — not vanish behind a bare `except: pass` the way it used to."""
     errors: list[tuple[Exception, str]] = []
@@ -483,13 +483,58 @@ def test_shutdown_reports_transient_failure_instead_of_silently_swallowing():
         max_retry_seconds=1.0,
         on_error=lambda exc, where: errors.append((exc, where)),
     )
+    monkeypatch.setattr(q, "flush", lambda **kwargs: False)
     try:
         q.push({"i": 1})
     finally:
         q.shutdown(timeout=3.0)
-    assert len(errors) >= 1
-    assert errors[0][1] == "send_batch"
+    assert len(errors) == 1
+    assert errors[0][1] == "shutdown_drain"
     assert "network still down" in str(errors[0][0])
+
+
+def test_shutdown_reports_batch_rejection_and_failed_isolation_with_shutdown_label(monkeypatch):
+    errors: list[tuple[str, str]] = []
+
+    def sender(batch):
+        if len(batch) > 1:
+            raise LagoApiError(422, "batch rejected")
+        if batch[0]["i"] == 0:
+            raise RuntimeError("isolated send failed")
+
+    q = EventQueue(
+        sender=sender,
+        flush_interval=10.0,
+        max_batch_size=10,
+        on_error=lambda exc, where: errors.append((type(exc).__name__, where)),
+    )
+    monkeypatch.setattr(q, "flush", lambda **kwargs: False)
+    try:
+        q.push({"i": 0})
+        q.push({"i": 1})
+    finally:
+        q.shutdown(timeout=2.0)
+
+    assert errors == [("LagoApiError", "shutdown_drain"), ("RuntimeError", "shutdown_drain")]
+
+
+def test_shutdown_reports_events_left_after_drain_budget_expires(monkeypatch):
+    errors: list[tuple[str, str]] = []
+    q = EventQueue(
+        sender=lambda batch: pytest.fail("a zero drain budget cannot start a send"),
+        flush_interval=10.0,
+        max_retry_seconds=0,
+        on_error=lambda exc, where: errors.append((str(exc), where)),
+    )
+    monkeypatch.setattr(q, "flush", lambda **kwargs: False)
+    try:
+        q.push({"i": 0})
+    finally:
+        q.shutdown(timeout=2.0)
+
+    assert len(errors) == 1
+    assert "1 event(s)" in errors[0][0]
+    assert errors[0][1] == "shutdown_drain"
 
 
 def test_flush_returns_false_on_timeout():

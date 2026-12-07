@@ -252,6 +252,17 @@ sdk = LagoSDK(
 )
 ```
 
+`where` identifies the stage that reported the failure.
+
+| `where` | What happened |
+| --- | --- |
+| `adapter.<provider>` | The provider response could not be processed for metering. The Bedrock paths use `adapter.bedrock_converse` and `adapter.bedrock_invoke`. |
+| `wrapper.<provider>` | Instrumentation could not intercept the call or read the data needed by the adapter. |
+| `emit` / `pricing` / `timestamp` | The SDK reported a problem while building, pricing, or timestamping a usage event. |
+| `send_batch` / `overflow` / `shutdown_drain` | A delivery attempt failed, the buffer overflowed, or the final shutdown drain encountered a failure or unsent events. |
+
+If you already alert on `emit` for provider failures or `send_batch` for shutdown losses, add the new labels to those alerts. Monitor `adapter.*` to catch provider response changes that can leave calls unmetered.
+
 ## Setting up Lago
 
 The SDK ships with default metric codes (`llm_input_tokens`, `llm_output_tokens`, etc.). You need to register matching billable metrics in your Lago tenant before events count toward charges. See [Lago docs — Billable Metrics](https://docs.getlago.com/api-reference/billable-metrics/create).
